@@ -17,16 +17,20 @@
  * with a dot are never looked up.
  *
  * Two ways in:
- * - a static site sends it the requests that have a capital in them and match no file
- *   (the site's .htaccess), and it answers the ones it cannot place with the nearest
- *   404.html, as the server would have;
+ * - a static site sends it every request that matches no file or folder (the site's
+ *   .htaccess), and it answers the ones it cannot place with the nearest 404.html, as the
+ *   server would have. That rule can name the 'lower' folders with
+ *   E=CASE_AWARE_LOWER:name,name;
  * - a site whose "not found" page is PHP calls case_aware_redirect() at the top of that page
  *   and carries on with its own page when the call returns.
  *
  * Options of case_aware_redirect():
  *   'prefixes'  first parts of an address that are not folders, in small letters: the
  *               language codes of a site that serves /ru/page/ from the files of /page/;
- *   'private'   top-level names that are never looked up, in small letters.
+ *   'private'   top-level names that are never looked up, in small letters;
+ *   'lower'     top-level names whose addresses are made by rewrite rules and have no files
+ *               to look up, in small letters: everything under them is spelled in small
+ *               letters (the language switch at /set-lang/ru/page/).
  */
 
 /** Small letters, for comparing names. */
@@ -54,6 +58,11 @@ function case_aware_target(string $root, string $uri, array $opts = [], ?string 
         $out[] = case_aware_lower(array_shift($segs));
     }
     if ($segs && in_array(case_aware_lower($segs[0]), $opts['private'] ?? [], true)) return null;
+    if (!$out && $segs && in_array(case_aware_lower($segs[0]), $opts['lower'] ?? [], true)) {
+        $canon = case_aware_lower($path);
+        if ($canon === $path) return null;
+        return implode('/', array_map('rawurlencode', explode('/', $canon))) . $query;
+    }
 
     $dir   = $root;
     $isDir = true;
@@ -96,7 +105,9 @@ function case_aware_redirect(string $root, array $opts = [], ?string &$nearest =
 // Asked for by the web server itself (a static site's .htaccess), not included by a page.
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     $nearest = __DIR__;
-    case_aware_redirect(__DIR__, [], $nearest);
+    $lower   = (string)($_SERVER['CASE_AWARE_LOWER'] ?? $_SERVER['REDIRECT_CASE_AWARE_LOWER'] ?? '');
+    $opts    = ['lower' => array_values(array_filter(array_map('trim', explode(',', case_aware_lower($lower))), 'strlen'))];
+    case_aware_redirect(__DIR__, $opts, $nearest);
 
     // Nothing answers: "not found", with the page the server would have shown, which is the
     // 404.html of the nearest folder that has one (a language edition has its own).
