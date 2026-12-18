@@ -128,7 +128,12 @@ jobs:
             echo "[195.179.237.172]:$SSH_PORT ssh-ed25519 $PIN"
           } > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
-          live=$(ssh-keyscan -p "$SSH_PORT" -t ed25519 "$SSH_HOST" 2>/dev/null | awk '{print $3}' | head -1)
+          # The key is read from the key line itself (2026-12-18). The runner's
+          # ssh-keyscan began printing its "# host:port SSH-2.0-..." comment on
+          # stdout, and the third word of the first line was then the server's
+          # greeting: every deploy read as a mismatch against a server whose
+          # key had not changed.
+          live=$(ssh-keyscan -p "$SSH_PORT" -t ed25519 "$SSH_HOST" 2>/dev/null | awk '$1 !~ /^#/ && $2 == "ssh-ed25519" && !n++ { print $3 }')
           [ -n "$live" ] || { echo "The server offered no ed25519 host key."; exit 1; }
           [ "$live" = "$PIN" ] || {
             echo "HOST KEY MISMATCH — the server is not the one this was pinned to."
