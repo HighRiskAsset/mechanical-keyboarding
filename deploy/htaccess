@@ -25,3 +25,16 @@ AddType font/woff2 .woff2
 
 # Served as a plain static site: no directory listings if a path is mistyped.
 Options -Indexes
+
+# Case-aware addresses. The server tells /Index.html from /index.html, so an address typed with
+# a capital would be "not found". Every address of the site is in small letters, so a request
+# that has a capital in it and matches no file or folder goes to case-aware.php, which looks it
+# up without regard to case and redirects to the address as it is spelled on disk (or answers
+# "not found" when nothing answers to it). Files asked for as they are spelled never reach it.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_URI} [A-Z]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ /case-aware.php [L]
+</IfModule>
