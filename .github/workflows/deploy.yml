@@ -68,6 +68,9 @@ jobs:
           # bundled so the chrome needs no font service to look like itself.
           cp -r assets/fonts _site/assets/
           cp deploy/htaccess _site/.htaccess
+          # The one script on the site: it sends an address asked for in the wrong
+          # capitals to the real one (the last block of deploy/htaccess calls it).
+          cp deploy/case-aware.php _site/case-aware.php
           echo "--- staged for upload ---"
           find _site -type f | sort
           du -sh _site
